@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cookie Game by renzo</title>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(to bottom, #f9d29d, #ffd8a6);
+  font-family: Arial, sans-serif;
+}
+
+/* BIG Cookie Button */
+.cookie-button {
+  width: 160px; 
+  height: 160px; 
+  font-size: 120px; 
+  border: none;
+  background: none;
+  cursor: pointer;
+  animation: float 3s ease-in-out infinite;
+  margin-bottom: 20px;
+  transition: transform 0.1s;
+}
+
+.cookie-button:active {
+  transform: scale(0.9) rotate(-10deg);
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+
+@keyframes shake {
+  0%,100% { transform: rotate(0deg); }
+  25% { transform: rotate(-15deg); }
+  50% { transform: rotate(15deg); }
+  75% { transform: rotate(-10deg); }
+}
+
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* Counter & Highscore */
+#counter, #highscore {
+  font-size: 22px;
+  font-weight: bold;
+  margin-bottom: 15px;
+  color: #6b3e1d;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+}
+
+/* Achievements */
+.achievement {
+  position: fixed;
+  top: 20px;
+  background: rgba(255,255,255,0.9);
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: bold;
+  color: #ff6600;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+  animation: fadeout 2s forwards;
+}
+
+@keyframes fadeout {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-50px); }
+}
+
+/* Falling cookies */
+.cookie {
+  position: absolute;
+  font-size: 50px;
+  top: -60px;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: fall linear forwards;
+}
+
+@keyframes fall {
+  to { transform: translateY(100vh); }
+}
+
+/* Cookie crumbs */
+.crumb {
+  position: absolute;
+  font-size: 20px;
+  opacity: 1;
+  pointer-events: none;
+  animation: scatter 0.6s forwards;
+}
+
+@keyframes scatter {
+  0% { transform: translate(0,0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rotate)); opacity: 0; }
+}
+
+/* Sparkles */
+.sparkle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  opacity: 1;
+  animation: sparkleAnim 0.6s forwards;
+}
+
+@keyframes sparkleAnim {
+  0% { opacity:1; transform: translate(0,0) scale(1);}
+  100% { opacity:0; transform: translate(var(--dx), var(--dy)) scale(0.5);}
+}
+</style>
+</head>
+<body>
+
+<button class="cookie-button" onclick="dropCookie(this)">🍪</button>
+<div id="counter">Cookies: 0</div>
+<div id="highscore">Highscore: 0</div>
+
+<script>
+let cookieCount = 0;
+let highscore = localStorage.getItem('cookieHighscore') || 0;
+document.getElementById('highscore').textContent = `Highscore: ${highscore}`;
+
+const cookieTypes = [
+  { emoji: '🍪', points: 1, color:'#d2b48c' },
+  { emoji: '🍫🍪', points: 2, color:'#8b4513' },
+  { emoji: '✨🍪', points: 5, color:'#ffd700' },
+  { emoji: '🌈🍪', points: 3, color:'rainbow' }
+];
+
+function dropCookie(button){
+  button.classList.add('shake');
+  button.style.transform = 'scale(1.1)';
+  setTimeout(()=>{button.classList.remove('shake'); button.style.transform='scale(1)';},300);
+
+  const type = cookieTypes[Math.floor(Math.random()*cookieTypes.length)];
+  cookieCount += type.points;
+  document.getElementById("counter").textContent = "Cookies: "+cookieCount;
+
+  if(cookieCount>highscore){
+    highscore=cookieCount;
+    localStorage.setItem('cookieHighscore',highscore);
+    document.getElementById('highscore').textContent = `Highscore: ${highscore}`;
+  }
+
+  checkAchievements(cookieCount);
+
+  const cookie = document.createElement('div');
+  cookie.classList.add('cookie');
+  cookie.textContent = type.emoji;
+  cookie.dataset.color = type.color;
+  cookie.style.left = Math.random()*(window.innerWidth-50)+'px';
+
+  const duration = 2000 + Math.random()*2000; // animation duration in ms
+  cookie.style.animationDuration = duration+'ms';
+  document.body.appendChild(cookie);
+
+  cookie.addEventListener('click',()=>explodeCookie(cookie));
+
+  // Safely explode when reaching bottom
+  setTimeout(()=>{ explodeCookie(cookie); }, duration);
+}
+
+function explodeCookie(cookie){
+  if(!cookie.parentElement) return;
+
+  const rect = cookie.getBoundingClientRect();
+  const x = rect.left + rect.width/2;
+  const y = rect.top + rect.height/2;
+
+  cookie.remove();
+
+  for(let i=0;i<12;i++){
+    const crumb = document.createElement('div');
+    crumb.classList.add('crumb');
+    crumb.textContent='🍪';
+    crumb.style.left=x+'px';
+    crumb.style.top=y+'px';
+    const dx=(Math.random()-0.5)*200+'px';
+    const dy=(Math.random()-0.5)*200+'px';
+    const rotate=(Math.random()*720-360)+'deg';
+    crumb.style.setProperty('--dx',dx);
+    crumb.style.setProperty('--dy',dy);
+    crumb.style.setProperty('--rotate',rotate);
+
+    if(cookie.dataset.color==='rainbow'){
+      const colors=['red','orange','yellow','green','blue','violet'];
+      crumb.style.color = colors[Math.floor(Math.random()*colors.length)];
+    } else {
+      crumb.style.color = cookie.dataset.color;
+    }
+
+    document.body.appendChild(crumb);
+    crumb.addEventListener('animationend',()=>crumb.remove());
+  }
+
+  for(let i=0;i<8;i++){
+    const sparkle=document.createElement('div');
+    sparkle.classList.add('sparkle');
+    sparkle.style.background=cookie.dataset.color==='rainbow' ? 'white' : cookie.dataset.color;
+    sparkle.style.left=x+'px';
+    sparkle.style.top=y+'px';
+    const dx=(Math.random()-0.5)*100+'px';
+    const dy=(Math.random()-0.5)*100+'px';
+    sparkle.style.setProperty('--dx',dx);
+    sparkle.style.setProperty('--dy',dy);
+    document.body.appendChild(sparkle);
+    sparkle.addEventListener('animationend',()=>sparkle.remove());
+  }
+
+  const cookies = document.querySelectorAll('.cookie');
+  if(cookies.length>30) cookies[0].remove();
+}
+
+function checkAchievements(count){
+  const milestones=[50,200,500,1000];
+  if(milestones.includes(count)){
+    const ach=document.createElement('div');
+    ach.classList.add('achievement');
+    ach.textContent=`Achievement Unlocked: ${count} Cookies!`;
+    document.body.appendChild(ach);
+    setTimeout(()=>ach.remove(),2000);
+  }
+}
+</script>
+</body>
+</html>
